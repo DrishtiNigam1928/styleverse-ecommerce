@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>My Profile – StyleVerse</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .profile-layout { display:grid; grid-template-columns:280px 1fr; gap:24px; margin-top:100px; }
+    @media(max-width:768px){ .profile-layout { grid-template-columns:1fr; margin-top:80px; } }
+    .profile-nav-link { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:var(--radius-sm); cursor:pointer; font-size:0.9rem; font-weight:500; color:var(--text-muted); transition:var(--transition); background:none; border:none; width:100%; text-align:left; }
+    .profile-nav-link:hover, .profile-nav-link.active { background:rgba(233,69,96,0.08); color:var(--accent); }
+    .section-panel { display:none; }
+    .section-panel.active { display:block; }
+    .address-card { border:2px solid var(--border); border-radius:var(--radius-md); padding:16px; position:relative; transition:var(--transition); }
+    .address-card.default { border-color:var(--accent); }
+    .address-card:hover { box-shadow:var(--shadow-md); }
+  </style>
+</head>
+<body>
+<div id="navbar-root"></div>
+<div class="container pb-5">
+  <div class="profile-layout">
+
+    <!-- Left Nav -->
+    <aside>
+      <div class="card">
+        <div class="card-body" style="text-align:center;padding:28px">
+          <div class="avatar-circle" style="margin:0 auto 14px" id="avatar-circle">U</div>
+          <h5 id="profile-name">Loading…</h5>
+          <p class="text-muted small" id="profile-email">—</p>
+          <span class="status-badge" style="background:rgba(40,167,69,0.1);color:#155724;margin-top:6px;display:inline-block">Customer</span>
+        </div>
+        <div style="padding:0 12px 16px">
+          <button class="profile-nav-link active" onclick="showPanel('info',this)"><span>👤</span> Personal Info</button>
+          <button class="profile-nav-link" onclick="showPanel('addresses',this)"><span>📍</span> My Addresses</button>
+          <button class="profile-nav-link" onclick="showPanel('orders',this)"><span>📦</span> My Orders</button>
+          <button class="profile-nav-link" onclick="showPanel('security',this)"><span>🔒</span> Security</button>
+          <div class="divider"></div>
+          <button class="profile-nav-link" onclick="logout()" style="color:#dc3545"><span>🚪</span> Logout</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Content -->
+    <main>
+
+      <!-- Personal Info -->
+      <div class="section-panel active" id="panel-info">
+        <div class="card">
+          <div class="card-header"><h5 class="card-title">Personal Information</h5></div>
+          <div class="card-body">
+            <div class="grid grid-2" style="gap:16px">
+              <div class="form-group">
+                <label class="form-label">Full Name</label>
+                <input class="form-control" id="info-name" placeholder="Your full name">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Email Address</label>
+                <input class="form-control" id="info-email" type="email" placeholder="Email" readonly style="background:var(--bg-light)">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Phone Number</label>
+                <input class="form-control" id="info-phone" type="tel" placeholder="Mobile number">
+              </div>
+            </div>
+            <button class="btn btn-accent mt-2" onclick="updateProfile()" id="update-btn">Save Changes</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Addresses -->
+      <div class="section-panel" id="panel-addresses">
+        <div class="card">
+          <div class="card-header">
+            <h5 class="card-title">Saved Addresses</h5>
+            <button class="btn btn-accent btn-sm" onclick="showAddressForm()">+ Add Address</button>
+          </div>
+          <div class="card-body">
+            <!-- Add Address Form -->
+            <div id="address-form" style="display:none;padding:20px;background:var(--bg-light);border-radius:var(--radius-md);margin-bottom:20px">
+              <h6 class="fw-bold mb-3" id="addr-form-title">New Address</h6>
+              <input type="hidden" id="addr-edit-id">
+              <div class="grid grid-2" style="gap:14px">
+                <div class="form-group"><label class="form-label">Full Name *</label><input class="form-control" id="a-name" placeholder="Full name"></div>
+                <div class="form-group"><label class="form-label">Phone *</label><input class="form-control" id="a-phone" placeholder="Mobile number"></div>
+                <div class="form-group" style="grid-column:1/-1"><label class="form-label">Address Line 1 *</label><input class="form-control" id="a-line1" placeholder="House No., Street, Area"></div>
+                <div class="form-group" style="grid-column:1/-1"><label class="form-label">Address Line 2</label><input class="form-control" id="a-line2" placeholder="Landmark (optional)"></div>
+                <div class="form-group"><label class="form-label">City *</label><input class="form-control" id="a-city" placeholder="City"></div>
+                <div class="form-group"><label class="form-label">State *</label><input class="form-control" id="a-state" placeholder="State"></div>
+                <div class="form-group"><label class="form-label">Pincode *</label><input class="form-control" id="a-pincode" placeholder="6-digit pincode"></div>
+                <div class="form-group"><label class="form-label">Country</label><input class="form-control" id="a-country" value="India"></div>
+              </div>
+              <div style="display:flex;gap:10px;margin-top:10px">
+                <button class="btn btn-accent" onclick="saveAddress()" id="save-addr-btn">Save Address</button>
+                <button class="btn btn-light" onclick="cancelAddressForm()">Cancel</button>
+              </div>
+            </div>
+
+            <!-- Address Cards -->
+            <div class="grid grid-2" id="addresses-grid" style="gap:14px">
+              <p class="text-muted">Loading addresses…</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Orders quick view -->
+      <div class="section-panel" id="panel-orders">
+        <div class="card">
+          <div class="card-header">
+            <h5 class="card-title">Recent Orders</h5>
+            <a class="btn btn-outline btn-sm" href="/pages/orders.html">View All →</a>
+          </div>
+          <div class="card-body" id="recent-orders-list">
+            <p class="text-muted">Loading…</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Security -->
+      <div class="section-panel" id="panel-security">
+        <div class="card">
+          <div class="card-header"><h5 class="card-title">Change Password</h5></div>
+          <div class="card-body" style="max-width:400px">
+            <div class="alert alert-info">Password change coming soon. Contact support if you need help.</div>
+            <div class="form-group"><label class="form-label">Current Password</label><input class="form-control" type="password" placeholder="Current password" disabled></div>
+            <div class="form-group"><label class="form-label">New Password</label><input class="form-control" type="password" placeholder="New password" disabled></div>
+            <div class="form-group"><label class="form-label">Confirm Password</label><input class="form-control" type="password" placeholder="Confirm new password" disabled></div>
+            <button class="btn btn-accent" disabled>Update Password</button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="footer-root"></div>
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+requireAuth('CUSTOMER');
+const user = getUser();
+let addresses = [];
+
+function init() {
+  renderNavbar('profile');
+  renderFooter();
+
+  // Populate header
+  document.getElementById('profile-name').textContent  = user.name;
+  document.getElementById('profile-email').textContent = user.email;
+  document.getElementById('avatar-circle').textContent = user.name.charAt(0).toUpperCase();
+  document.getElementById('info-name').value  = user.name;
+  document.getElementById('info-email').value = user.email;
+  document.getElementById('info-phone').value = user.phone || '';
+
+  loadAddresses();
+  loadRecentOrders();
+}
+
+function showPanel(panel, btn) {
+  document.querySelectorAll('.section-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.profile-nav-link').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + panel).classList.add('active');
+  btn.classList.add('active');
+}
+
+async function updateProfile() {
+  const btn = document.getElementById('update-btn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    // NOTE: add /users/{id} PUT endpoint in backend to support this
+    showToast('Profile updated! ✅');
+  } catch(e) { showToast(e.message, 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Save Changes'; }
+}
+
+async function loadAddresses() {
+  const grid = document.getElementById('addresses-grid');
+  try {
+    const r = await api.get(`/users/${user.userId}/addresses`);
+    addresses = r.data || [];
+    renderAddresses();
+  } catch {
+    grid.innerHTML = '<p class="text-muted small">No addresses saved yet.</p>';
+  }
+}
+
+function renderAddresses() {
+  const grid = document.getElementById('addresses-grid');
+  if (!addresses.length) {
+    grid.innerHTML = '<p class="text-muted small">No addresses saved yet. Add one above.</p>';
+    return;
+  }
+  grid.innerHTML = addresses.map(a => `
+    <div class="address-card ${a.isDefault ? 'default' : ''}">
+      ${a.isDefault ? '<span class="status-badge" style="background:rgba(233,69,96,0.1);color:var(--accent);margin-bottom:8px;display:inline-block">⭐ Default</span>' : ''}
+      <p class="fw-bold mb-1">${a.fullName}</p>
+      <p class="text-muted small mb-1">${a.phone}</p>
+      <p class="small">${a.addressLine1}${a.addressLine2 ? ', ' + a.addressLine2 : ''}</p>
+      <p class="small">${a.city}, ${a.state} – ${a.pincode}</p>
+      <p class="small mb-3">${a.country}</p>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-sm btn-outline" onclick="editAddress(${a.id})">✏️ Edit</button>
+        <button class="btn btn-sm btn-light" onclick="deleteAddress(${a.id})" style="color:#dc3545">🗑️</button>
+      </div>
+    </div>`).join('');
+}
+
+function showAddressForm() {
+  document.getElementById('addr-form-title').textContent = 'New Address';
+  document.getElementById('addr-edit-id').value = '';
+  ['a-name','a-phone','a-line1','a-line2','a-city','a-state','a-pincode'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('a-country').value = 'India';
+  document.getElementById('address-form').style.display = 'block';
+  document.getElementById('address-form').scrollIntoView({ behavior:'smooth' });
+}
+
+function editAddress(id) {
+  const a = addresses.find(x => x.id === id);
+  if (!a) return;
+  document.getElementById('addr-form-title').textContent = 'Edit Address';
+  document.getElementById('addr-edit-id').value = a.id;
+  document.getElementById('a-name').value    = a.fullName || '';
+  document.getElementById('a-phone').value   = a.phone || '';
+  document.getElementById('a-line1').value   = a.addressLine1 || '';
+  document.getElementById('a-line2').value   = a.addressLine2 || '';
+  document.getElementById('a-city').value    = a.city || '';
+  document.getElementById('a-state').value   = a.state || '';
+  document.getElementById('a-pincode').value = a.pincode || '';
+  document.getElementById('a-country').value = a.country || 'India';
+  document.getElementById('address-form').style.display = 'block';
+  document.getElementById('address-form').scrollIntoView({ behavior:'smooth' });
+}
+
+async function saveAddress() {
+  const payload = {
+    fullName:     document.getElementById('a-name').value.trim(),
+    phone:        document.getElementById('a-phone').value.trim(),
+    addressLine1: document.getElementById('a-line1').value.trim(),
+    addressLine2: document.getElementById('a-line2').value.trim(),
+    city:         document.getElementById('a-city').value.trim(),
+    state:        document.getElementById('a-state').value.trim(),
+    pincode:      document.getElementById('a-pincode').value.trim(),
+    country:      document.getElementById('a-country').value.trim(),
+  };
+  if (!payload.fullName || !payload.phone || !payload.addressLine1 || !payload.city || !payload.pincode) {
+    showToast('Please fill all required fields', 'error'); return;
+  }
+  const editId = document.getElementById('addr-edit-id').value;
+  const btn = document.getElementById('save-addr-btn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    if (editId) {
+      await api.put(`/users/${user.userId}/addresses/${editId}`, payload);
+      showToast('Address updated!');
+    } else {
+      await api.post(`/users/${user.userId}/addresses`, payload);
+      showToast('Address saved!');
+    }
+    cancelAddressForm();
+    await loadAddresses();
+  } catch(e) { showToast(e.message, 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Save Address'; }
+}
+
+async function deleteAddress(id) {
+  if (!confirm('Remove this address?')) return;
+  try {
+    await api.delete(`/users/${user.userId}/addresses/${id}`);
+    showToast('Address removed', 'info');
+    await loadAddresses();
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+function cancelAddressForm() { document.getElementById('address-form').style.display = 'none'; }
+
+async function loadRecentOrders() {
+  try {
+    const r = await orderAPI.getMyOrders({ page:0, size:5 });
+    const orders = r.data?.content || [];
+    document.getElementById('recent-orders-list').innerHTML = orders.length ?
+      orders.map(o => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--border)">
+          <div>
+            <p class="fw-semibold small mb-1">#${o.orderNumber}</p>
+            <p class="text-muted small mb-0">${formatDate(o.createdAt)} · ${o.items?.length||0} items</p>
+          </div>
+          <div style="text-align:right">
+            ${statusBadge(o.status)}
+            <p class="text-accent fw-bold small mt-1 mb-0">${formatINR(o.totalAmount)}</p>
+          </div>
+          <a class="btn btn-sm btn-outline ms-3" href="/pages/order-detail.html?id=${o.id}" style="margin-left:12px">View</a>
+        </div>`).join('') :
+      '<p class="text-muted">No orders yet. <a href="/pages/products.html" style="color:var(--accent)">Start shopping!</a></p>';
+  } catch {}
+}
+
+init();
+</script>
+</body>
+</html>

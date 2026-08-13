@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Wishlist – StyleVerse</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="navbar-root"></div>
+<div class="container pb-5" style="margin-top:100px">
+  <h2 style="font-weight:700;margin-bottom:24px">❤️ My Wishlist</h2>
+  <div class="grid grid-4" id="wishlist-grid"></div>
+</div>
+<div id="footer-root"></div>
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+requireAuth('CUSTOMER');
+async function init() {
+  renderNavbar('wishlist'); renderFooter();
+  try {
+    const r = await wishlistAPI.getWishlist();
+    const items = r.data || [];
+    if (!items.length) {
+      document.getElementById('wishlist-grid').innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">❤️</div><h4>Your wishlist is empty</h4><p>Save items you love for later</p><a class="btn btn-accent" href="/pages/products.html">Browse Products</a></div>`;
+      return;
+    }
+    document.getElementById('wishlist-grid').innerHTML = items.map(buildProductCard).join('');
+  } catch(e) { showToast(e.message,'error'); }
+}
+init();
+</script>
+</body>
+</html>

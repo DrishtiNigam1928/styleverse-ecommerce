@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Checkout – StyleVerse</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <style>
+    .checkout-layout { display:grid; grid-template-columns:1fr 360px; gap:28px; margin-top:100px; }
+    @media(max-width:768px){ .checkout-layout { grid-template-columns:1fr; margin-top:80px; } }
+  </style>
+</head>
+<body>
+<div id="navbar-root"></div>
+<div class="container pb-5">
+  <!-- Steps -->
+  <div class="steps mt-5" style="margin-top:88px">
+    <div class="step done"><div class="step-num">✓</div><div>Cart</div></div>
+    <div class="step active"><div class="step-num">2</div><div>Checkout</div></div>
+    <div class="step"><div class="step-num">3</div><div>Confirmation</div></div>
+  </div>
+
+  <div class="checkout-layout">
+    <div>
+      <!-- Address -->
+      <div class="card mb-4">
+        <div class="card-header">
+          <h5 class="card-title">📍 Delivery Address</h5>
+          <button class="btn btn-outline btn-sm" onclick="showAddressForm()">+ Add New</button>
+        </div>
+        <div class="card-body">
+          <div id="address-list"><p class="text-muted">Loading addresses…</p></div>
+          <div id="address-form" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+            <div class="grid grid-2" style="gap:14px">
+              <div class="form-group"><label class="form-label">Full Name</label><input class="form-control" id="addr-name" placeholder="Full Name"></div>
+              <div class="form-group"><label class="form-label">Phone</label><input class="form-control" id="addr-phone" placeholder="Mobile Number"></div>
+              <div class="form-group" style="grid-column:1/-1"><label class="form-label">Address Line 1</label><input class="form-control" id="addr-line1" placeholder="House No, Street, Area"></div>
+              <div class="form-group"><label class="form-label">City</label><input class="form-control" id="addr-city" placeholder="City"></div>
+              <div class="form-group"><label class="form-label">State</label><input class="form-control" id="addr-state" placeholder="State"></div>
+              <div class="form-group"><label class="form-label">Pincode</label><input class="form-control" id="addr-pincode" placeholder="Pincode"></div>
+              <div class="form-group"><label class="form-label">Country</label><input class="form-control" id="addr-country" value="India"></div>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:8px">
+              <button class="btn btn-accent" onclick="saveAddress()">Save Address</button>
+              <button class="btn btn-light" onclick="document.getElementById('address-form').style.display='none'">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Payment Method -->
+      <div class="card mb-4">
+        <div class="card-header"><h5 class="card-title">💳 Payment Method</h5></div>
+        <div class="card-body">
+          <label class="form-check" style="padding:14px;border:2px solid var(--border);border-radius:10px;margin-bottom:10px;cursor:pointer" id="pay-razorpay-label">
+            <input type="radio" name="payment" value="RAZORPAY" checked onchange="selectPayment(this)">
+            <span>💳 <strong>Online Payment</strong> (Razorpay) – UPI, Cards, Net Banking</span>
+          </label>
+          <label class="form-check" style="padding:14px;border:2px solid var(--border);border-radius:10px;cursor:pointer" id="pay-cod-label">
+            <input type="radio" name="payment" value="COD" onchange="selectPayment(this)">
+            <span>💵 <strong>Cash on Delivery</strong></span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <div>
+      <div class="card" style="position:sticky;top:84px">
+        <div class="card-header"><h5 class="card-title">Order Summary</h5></div>
+        <div class="card-body">
+          <div id="order-items-summary"><p class="text-muted small">Loading…</p></div>
+          <div class="divider"></div>
+          <div id="price-breakdown"></div>
+          <div class="divider"></div>
+          <div style="display:flex;justify-content:space-between;font-weight:700;font-size:1.05rem;margin-bottom:18px">
+            <span>Total</span><span id="order-total" class="text-accent">₹0</span>
+          </div>
+          <button class="btn btn-accent btn-full btn-lg" onclick="placeOrder()" id="place-order-btn">Place Order →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="footer-root"></div>
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+requireAuth('CUSTOMER');
+let cart = null, addresses = [], selectedAddressId = null;
+const user = getUser();
+const RAZORPAY_KEY = 'rzp_test_SvrUdmVieFo2pk'; // replace with env
+
+async function init() {
+  renderNavbar(); renderFooter();
+  await Promise.all([loadCart(), loadAddresses()]);
+}
+
+async function loadCart() {
+  try {
+    const r = await cartAPI.getCart(null);
+    cart = r.data;
+    const items = cart.items || [];
+    document.getElementById('order-items-summary').innerHTML = items.map(i => `
+      <div style="display:flex;justify-content:space-between;font-size:0.86rem;margin-bottom:8px">
+        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:8px">${i.productName} <span class="text-muted">×${i.quantity} (${i.size})</span></span>
+        <span class="fw-semibold">${formatINR(i.totalPrice)}</span>
+      </div>`).join('');
+    const subtotal = items.reduce((s,i)=>s+i.totalPrice,0);
+    const delivery = subtotal >= 499 ? 0 : 49;
+    const coupon = sessionStorage.getItem('sv_coupon');
+    document.getElementById('price-breakdown').innerHTML = `
+      <div style="display:flex;justify-content:space-between;font-size:0.88rem;margin-bottom:6px"><span>Subtotal</span><span>${formatINR(subtotal)}</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:0.88rem;margin-bottom:6px"><span>Delivery</span><span class="${delivery===0?'trend-up':''}">${delivery===0?'FREE':formatINR(delivery)}</span></div>
+      ${coupon?`<div style="display:flex;justify-content:space-between;font-size:0.88rem;margin-bottom:6px;color:#28a745"><span>Coupon (${coupon})</span><span>Applied ✓</span></div>`:''}`;
+    document.getElementById('order-total').textContent = formatINR(subtotal + delivery);
+  } catch {}
+}
+
+async function loadAddresses() {
+  try {
+    // Load addresses from user profile
+    const r = await api.get(`/users/${user.userId}/addresses`);
+    addresses = r.data || [];
+    renderAddresses();
+  } catch { document.getElementById('address-list').innerHTML = '<p class="text-muted">No addresses saved. Add one above.</p>'; }
+}
+
+function renderAddresses() {
+  if (!addresses.length) {
+    document.getElementById('address-list').innerHTML = '<p class="text-muted">No addresses saved. Add one above.</p>';
+    return;
+  }
+  document.getElementById('address-list').innerHTML = addresses.map((a,i) => `
+    <label style="display:flex;gap:12px;padding:14px;border:2px solid ${selectedAddressId===a.id?'var(--accent)':'var(--border)'};border-radius:10px;cursor:pointer;margin-bottom:10px" onclick="selectAddress(${a.id})">
+      <input type="radio" name="address" ${i===0||selectedAddressId===a.id?'checked':''} style="margin-top:3px">
+      <div>
+        <strong>${a.fullName}</strong> · <span class="text-muted small">${a.phone}</span>
+        <p class="small text-muted mt-1 mb-0">${a.addressLine1}${a.addressLine2?', '+a.addressLine2:''}, ${a.city}, ${a.state} – ${a.pincode}</p>
+      </div>
+    </label>`).join('');
+  if (!selectedAddressId && addresses.length) selectedAddressId = addresses[0].id;
+}
+
+function selectAddress(id) { selectedAddressId = id; renderAddresses(); }
+function showAddressForm() { document.getElementById('address-form').style.display = 'block'; }
+function selectPayment(el) {
+  ['pay-razorpay-label','pay-cod-label'].forEach(id => document.getElementById(id).style.borderColor = 'var(--border)');
+  el.closest('label').style.borderColor = 'var(--accent)';
+}
+
+async function saveAddress() {
+  const payload = {
+    fullName: document.getElementById('addr-name').value,
+    phone:    document.getElementById('addr-phone').value,
+    addressLine1: document.getElementById('addr-line1').value,
+    city:     document.getElementById('addr-city').value,
+    state:    document.getElementById('addr-state').value,
+    pincode:  document.getElementById('addr-pincode').value,
+    country:  document.getElementById('addr-country').value,
+  };
+  if (!payload.fullName || !payload.phone || !payload.addressLine1) { showToast('Please fill required fields','error'); return; }
+  try {
+    const r = await api.post(`/users/${user.userId}/addresses`, payload);
+    addresses.push(r.data);
+    selectedAddressId = r.data.id;
+    renderAddresses();
+    document.getElementById('address-form').style.display = 'none';
+    showToast('Address saved!');
+  } catch(e) { showToast(e.message,'error'); }
+}
+
+async function placeOrder() {
+  if (!selectedAddressId) { showToast('Please select a delivery address','error'); return; }
+  const paymentMethod = document.querySelector('input[name="payment"]:checked').value;
+  const btn = document.getElementById('place-order-btn');
+  btn.disabled = true; btn.textContent = 'Processing…';
+  try {
+    const payload = { addressId: selectedAddressId, paymentMethod, couponCode: sessionStorage.getItem('sv_coupon') };
+    const res = await orderAPI.placeOrder(payload);
+    const order = res.data;
+
+    if (paymentMethod === 'RAZORPAY') {
+      openRazorpay(order);
+    } else {
+      sessionStorage.removeItem('sv_coupon');
+      showToast('Order placed successfully! 🎉');
+      setTimeout(() => window.location.href = `/pages/orders.html`, 1200);
+    }
+  } catch(e) {
+    showToast(e.message,'error');
+    btn.disabled = false; btn.textContent = 'Place Order →';
+  }
+}
+
+function openRazorpay(order) {
+  const options = {
+    key: RAZORPAY_KEY,
+    amount: Math.round(order.totalAmount * 100),
+    currency: 'INR',
+    name: 'StyleVerse',
+    description: 'Order #' + order.orderNumber,
+    order_id: order.razorpayOrderId,
+    handler: async function(response) {
+      try {
+        await orderAPI.verifyPayment({
+          razorpayOrderId:  response.razorpay_order_id,
+          razorpayPaymentId: response.razorpay_payment_id,
+          razorpaySignature: response.razorpay_signature,
+          orderId: order.orderId
+        });
+        sessionStorage.removeItem('sv_coupon');
+        showToast('Payment successful! 🎉');
+        setTimeout(() => window.location.href = `/pages/orders.html`, 1200);
+      } catch(e) { showToast('Payment verification failed: ' + e.message, 'error'); }
+    },
+    prefill: { name: user.name, email: user.email },
+    theme: { color: '#e94560' },
+    modal: { ondismiss: function() {
+      document.getElementById('place-order-btn').disabled = false;
+      document.getElementById('place-order-btn').textContent = 'Place Order →';
+    }}
+  };
+  new Razorpay(options).open();
+}
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Login – StyleVerse</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    body { min-height:100vh; display:flex; align-items:center; background:linear-gradient(135deg,var(--primary) 0%,var(--secondary) 100%); }
+    .auth-card { background:#fff; border-radius:var(--radius-lg); padding:36px; box-shadow:var(--shadow-lg); max-width:440px; width:100%; margin:auto; }
+    .auth-logo { font-family:'Playfair Display',serif; font-size:2rem; text-align:center; margin-bottom:6px; }
+    .auth-logo span { color:var(--accent); }
+    .eye-btn { position:absolute; right:12px; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer; font-size:1rem; }
+    .pass-wrap { position:relative; }
+    .pass-wrap .form-control { padding-right:40px; }
+  </style>
+</head>
+<body>
+<div id="toast-container"></div>
+<div class="container">
+  <div class="auth-card">
+    <div class="auth-logo">Style<span>Verse</span></div>
+    <p class="text-muted text-center mb-4">Welcome back! Sign in to continue</p>
+    <div id="error-msg" class="alert alert-danger" style="display:none"></div>
+    <form id="login-form">
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input class="form-control" type="email" id="email" placeholder="you@example.com" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <div class="pass-wrap">
+          <input class="form-control" type="password" id="password" placeholder="Your password" required>
+          <button type="button" class="eye-btn" id="eye-btn">👁️</button>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-accent btn-full" id="login-btn" style="margin-top:8px">Sign In</button>
+    </form>
+    <p class="text-center mt-3" style="font-size:0.9rem">
+      Don't have an account? <a href="/register.html" style="color:var(--accent);font-weight:600">Sign Up</a>
+    </p>
+  </div>
+</div>
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+  if (isLoggedIn()) {
+    const u = getUser();
+    if (u?.role === 'ADMIN') window.location.href = '/pages/admin/dashboard.html';
+    else if (u?.role === 'DELIVERY_PERSON') window.location.href = '/pages/delivery/dashboard.html';
+    else window.location.href = '/index.html';
+  }
+
+  document.getElementById('eye-btn').onclick = function() {
+    const inp = document.getElementById('password');
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+    this.textContent = inp.type === 'password' ? '👁️' : '🙈';
+  };
+
+  document.getElementById('login-form').onsubmit = async function(e) {
+    e.preventDefault();
+    const btn = document.getElementById('login-btn');
+    btn.disabled = true; btn.textContent = 'Signing in…';
+    const errEl = document.getElementById('error-msg');
+    errEl.style.display = 'none';
+    try {
+      const res = await authAPI.login({ email: document.getElementById('email').value, password: document.getElementById('password').value });
+      const user = res.data;
+      localStorage.setItem('sv_token', user.token);
+      localStorage.setItem('sv_user', JSON.stringify(user));
+      // Merge guest cart
+      const sid = localStorage.getItem('sv_session');
+      if (sid && user.role === 'CUSTOMER') { try { await cartAPI.merge(sid); } catch {} }
+      showToast('Welcome back, ' + user.name + '!');
+      setTimeout(() => {
+        if (user.role === 'ADMIN') window.location.href = '/pages/admin/dashboard.html';
+        else if (user.role === 'DELIVERY_PERSON') window.location.href = '/pages/delivery/dashboard.html';
+        else window.location.href = '/index.html';
+      }, 800);
+    } catch(err) {
+      errEl.textContent = err.message || 'Invalid credentials'; errEl.style.display = 'block';
+      btn.disabled = false; btn.textContent = 'Sign In';
+    }
+  };
+</script>
+</body>
+</html>

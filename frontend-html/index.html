@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>StyleVerse – Fashion Forward</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="navbar-root"></div>
+
+<!-- HERO -->
+<section class="hero" id="hero-section">
+  <div class="container" style="display:flex;align-items:center;justify-content:space-between;gap:32px">
+    <div style="flex:1">
+      <span style="color:var(--accent);font-size:0.82rem;text-transform:uppercase;letter-spacing:2px;font-weight:600">New Season ✦ 2024</span>
+      <h1 class="hero-title mt-2" id="hero-title">Elevate Your <span class="hero-accent">Style</span></h1>
+      <p class="hero-sub" id="hero-sub">Explore breathable fabrics & vibrant prints for every occasion</p>
+      <div class="hero-btns">
+        <a id="hero-cta" class="btn btn-accent btn-lg" href="/pages/products.html?gender=MEN">Shop Men →</a>
+        <a class="btn btn-ghost btn-lg" href="/pages/products.html">Browse All</a>
+      </div>
+      <div class="hero-dots" id="hero-dots"></div>
+    </div>
+    <div class="hero-visual d-none-sm">
+      <div class="hero-visual-inner"><span id="hero-emoji">👗</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURE BAR -->
+<div class="feature-bar">
+  <div class="container">
+    <div class="feature-grid">
+      <div class="feature-item"><div class="feature-icon">🚚</div><div class="feature-text"><strong>Free Delivery</strong><span>On orders above ₹499</span></div></div>
+      <div class="feature-item"><div class="feature-icon">🔒</div><div class="feature-text"><strong>Secure Payments</strong><span>Razorpay powered</span></div></div>
+      <div class="feature-item"><div class="feature-icon">🔄</div><div class="feature-text"><strong>Easy Returns</strong><span>7-day return policy</span></div></div>
+      <div class="feature-item"><div class="feature-icon">🎧</div><div class="feature-text"><strong>24/7 Support</strong><span>Always here to help</span></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- CATEGORIES -->
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div><h2 class="section-title">Shop by Category</h2></div>
+      <a class="btn btn-outline btn-sm" href="/pages/products.html">View All →</a>
+    </div>
+    <div class="grid grid-6" id="categories-grid"><div class="skeleton" style="height:120px;border-radius:12px"></div><div class="skeleton" style="height:120px;border-radius:12px"></div><div class="skeleton" style="height:120px;border-radius:12px"></div><div class="skeleton" style="height:120px;border-radius:12px"></div><div class="skeleton" style="height:120px;border-radius:12px"></div><div class="skeleton" style="height:120px;border-radius:12px"></div></div>
+  </div>
+</section>
+
+<!-- FEATURED PRODUCTS -->
+<section class="section" style="background:var(--bg-light)">
+  <div class="container">
+    <div class="section-header">
+      <div><h2 class="section-title">Featured Products</h2><p class="section-sub">Handpicked by our style experts</p></div>
+      <a class="btn btn-outline btn-sm" href="/pages/products.html">View All →</a>
+    </div>
+    <div class="grid grid-4" id="featured-grid">${skeletonCards(8)}</div>
+  </div>
+</section>
+
+<!-- GENDER BANNERS -->
+<section class="section">
+  <div class="container">
+    <div class="grid grid-3">
+      <a href="/pages/products.html?gender=MEN" style="text-decoration:none">
+        <div class="gender-card" style="background:linear-gradient(135deg,#0f0f1a,#1a1a2e)">
+          <div class="gender-emoji">🧥</div>
+          <h3 class="gender-title">Men's Collection</h3>
+          <p class="gender-sub">Refined & bold styles</p>
+          <span class="gender-cta">Shop Now →</span>
+        </div>
+      </a>
+      <a href="/pages/products.html?gender=WOMEN" style="text-decoration:none">
+        <div class="gender-card" style="background:linear-gradient(135deg,#1a0a0e,#2e1a1a)">
+          <div class="gender-emoji">👗</div>
+          <h3 class="gender-title">Women's Collection</h3>
+          <p class="gender-sub">Elegant & expressive</p>
+          <span class="gender-cta">Shop Now →</span>
+        </div>
+      </a>
+      <a href="/pages/products.html?gender=KIDS" style="text-decoration:none">
+        <div class="gender-card" style="background:linear-gradient(135deg,#0a1a10,#1a2e1a)">
+          <div class="gender-emoji">🧒</div>
+          <h3 class="gender-title">Kids' Collection</h3>
+          <p class="gender-sub">Fun & comfortable</p>
+          <span class="gender-cta">Shop Now →</span>
+        </div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<div id="footer-root"></div>
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+const SLIDES = [
+  { title:'Elevate Your <span class="hero-accent">Style</span>', sub:'Explore breathable fabrics & vibrant prints', cta:'Shop Men', link:'/pages/products.html?gender=MEN', emoji:'👗', bg:'linear-gradient(135deg,#0f0f1a 0%,#1a1a2e 60%,#16213e 100%)' },
+  { title:'New Women\'s <span class="hero-accent">Arrivals</span>', sub:'Elegant silhouettes for every occasion', cta:'Shop Women', link:'/pages/products.html?gender=WOMEN', emoji:'👗', bg:'linear-gradient(135deg,#1a0a0e 0%,#2e1a1a 60%,#3e1616 100%)' },
+  { title:'Kids\' <span class="hero-accent">Essentials</span>', sub:'Fun, comfy, and built to last', cta:'Shop Kids', link:'/pages/products.html?gender=KIDS', emoji:'🧒', bg:'linear-gradient(135deg,#0a1a10 0%,#1a2e1a 60%,#163e16 100%)' },
+];
+let slideIdx = 0;
+
+function renderSlide(i) {
+  const s = SLIDES[i];
+  document.getElementById('hero-section').style.background = s.bg;
+  document.getElementById('hero-title').innerHTML = s.title;
+  document.getElementById('hero-sub').textContent = s.sub;
+  document.getElementById('hero-cta').textContent = s.cta + ' →';
+  document.getElementById('hero-cta').href = s.link;
+  document.getElementById('hero-emoji').textContent = s.emoji;
+  document.querySelectorAll('.hero-dot').forEach((d,j) => d.classList.toggle('active', j===i));
+}
+
+function initDots() {
+  const c = document.getElementById('hero-dots');
+  c.innerHTML = SLIDES.map((_,i)=>`<button class="hero-dot${i===0?' active':''}" onclick="goSlide(${i})"></button>`).join('');
+}
+function goSlide(i) { slideIdx = i; renderSlide(i); }
+initDots();
+setInterval(()=>{ slideIdx = (slideIdx+1)%SLIDES.length; renderSlide(slideIdx); }, 5000);
+
+async function init() {
+  renderNavbar('home');
+  renderFooter();
+  // Categories
+  try {
+    const r = await categoryAPI.getAll();
+    const cats = r.data || [];
+    const emojis = ['👗','👔','👖','👟','🧣','👒','🧤','🧥'];
+    document.getElementById('categories-grid').innerHTML = cats.slice(0,6).map((c,i) => `
+      <a href="/pages/products.html?categoryId=${c.id}" style="text-decoration:none">
+        <div class="cat-card">
+          <div class="cat-emoji">${emojis[i%emojis.length]}</div>
+          <p class="cat-name">${c.name}</p>
+          <p class="cat-count">${c.productCount||0} items</p>
+        </div>
+      </a>`).join('');
+  } catch {}
+  // Featured
+  try {
+    const r = await productAPI.getFeatured();
+    const prods = r.data || [];
+    document.getElementById('featured-grid').innerHTML = prods.slice(0,8).map(buildProductCard).join('');
+  } catch { document.getElementById('featured-grid').innerHTML = '<p class="text-muted">Could not load products.</p>'; }
+}
+init();
+</script>
+</body>
+</html>

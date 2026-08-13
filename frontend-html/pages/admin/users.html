@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Manage Users – Admin</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="toast-container"></div>
+<div class="admin-wrapper">
+  <aside class="admin-sidebar">
+    <div class="admin-logo">Style<span>Verse</span></div>
+    <nav class="sidebar-nav">
+      <button class="sidebar-link" onclick="location.href='dashboard.html'">📊 Dashboard</button>
+      <button class="sidebar-link" onclick="location.href='products.html'">👕 Products</button>
+      <button class="sidebar-link" onclick="location.href='orders.html'">📦 Orders</button>
+      <button class="sidebar-link" onclick="location.href='categories.html'">🏷️ Categories</button>
+      <button class="sidebar-link active">👥 Users</button>
+      <button class="sidebar-link" onclick="location.href='reports.html'">📈 Reports</button>
+      <button class="sidebar-link" onclick="logout()" style="color:rgba(255,100,100,0.8)">🚪 Logout</button>
+    </nav>
+  </aside>
+
+  <div style="flex:1;margin-left:240px">
+    <div class="admin-topbar">
+      <h5>👥 User Management</h5>
+      <button class="btn btn-accent btn-sm" onclick="openAddDeliveryModal()">+ Add Delivery Person</button>
+    </div>
+
+    <div class="admin-content">
+      <!-- Tabs -->
+      <div style="display:flex;gap:4px;margin-bottom:20px;background:#fff;padding:6px;border-radius:var(--radius-md);border:1px solid var(--border);width:fit-content">
+        <button class="btn btn-accent btn-sm" id="tab-customers" onclick="switchTab('customers')">👤 Customers</button>
+        <button class="btn btn-light btn-sm" id="tab-delivery" onclick="switchTab('delivery')">🚚 Delivery Team</button>
+      </div>
+
+      <!-- Stats Row -->
+      <div class="grid grid-4 mb-4" id="user-stats"></div>
+
+      <!-- Table -->
+      <div class="card">
+        <div class="card-header">
+          <h6 class="card-title" id="table-title">Customers</h6>
+          <input class="form-control" id="user-search" placeholder="Search by name or email…" oninput="filterTable()" style="max-width:260px">
+        </div>
+        <div class="card-body">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>Role</th>
+                  <th>Joined</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="users-table"></tbody>
+            </table>
+          </div>
+          <p class="text-muted small mt-2" id="user-count"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Delivery Person Modal -->
+<div class="modal-overlay" id="add-delivery-modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h5>Add Delivery Person</h5>
+      <button class="modal-close" onclick="closeModal('add-delivery-modal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-info">Default password will be <strong>Delivery@123</strong> — ask them to change it.</div>
+      <div class="form-group">
+        <label class="form-label">Full Name *</label>
+        <input class="form-control" id="dp-name" placeholder="Full name">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email *</label>
+        <input class="form-control" type="email" id="dp-email" placeholder="Email address">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone</label>
+        <input class="form-control" id="dp-phone" placeholder="Mobile number">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-light" onclick="closeModal('add-delivery-modal')">Cancel</button>
+      <button class="btn btn-accent" onclick="addDeliveryPerson()" id="add-dp-btn">Create Account</button>
+    </div>
+  </div>
+</div>
+
+<!-- View User Modal -->
+<div class="modal-overlay" id="view-user-modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h5>User Details</h5>
+      <button class="modal-close" onclick="closeModal('view-user-modal')">×</button>
+    </div>
+    <div class="modal-body" id="user-detail-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-light" onclick="closeModal('view-user-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+requireAnyRole('ADMIN');
+
+let allUsers = [], currentTab = 'customers', filteredUsers = [];
+
+async function init() {
+  await loadUsers();
+}
+
+async function loadUsers() {
+  try {
+    const r = await adminAPI.getAllUsers();
+    allUsers = r.data || [];
+
+    const customers = allUsers.filter(u => u.role === 'CUSTOMER');
+    const deliveryTeam = allUsers.filter(u => u.role === 'DELIVERY_PERSON');
+    const admins = allUsers.filter(u => u.role === 'ADMIN');
+
+    document.getElementById('user-stats').innerHTML = [
+      { icon: '👤', label: 'Total Customers', val: customers.length, color: 'rgba(13,110,253,0.1)' },
+      { icon: '🚚', label: 'Delivery Team',   val: deliveryTeam.length, color: 'rgba(40,167,69,0.1)' },
+      { icon: '⚙️', label: 'Admins',          val: admins.length, color: 'rgba(233,69,96,0.1)' },
+      { icon: '🔴', label: 'Inactive Users',  val: allUsers.filter(u => !u.active).length, color: 'rgba(255,193,7,0.1)' },
+    ].map(c => `
+      <div class="stat-card">
+        <div class="stat-icon" style="background:${c.color}">${c.icon}</div>
+        <div class="stat-value">${c.val}</div>
+        <div class="stat-label">${c.label}</div>
+      </div>`).join('');
+
+    switchTab(currentTab);
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('tab-customers').className = `btn btn-sm ${tab === 'customers' ? 'btn-accent' : 'btn-light'}`;
+  document.getElementById('tab-delivery').className  = `btn btn-sm ${tab === 'delivery'  ? 'btn-accent' : 'btn-light'}`;
+  document.getElementById('table-title').textContent = tab === 'customers' ? 'Customers' : 'Delivery Team';
+  filteredUsers = allUsers.filter(u => tab === 'customers' ? u.role === 'CUSTOMER' : u.role === 'DELIVERY_PERSON');
+  renderTable(filteredUsers);
+}
+
+function filterTable() {
+  const q = document.getElementById('user-search').value.toLowerCase();
+  const base = allUsers.filter(u => currentTab === 'customers' ? u.role === 'CUSTOMER' : u.role === 'DELIVERY_PERSON');
+  filteredUsers = base.filter(u =>
+    u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || (u.phone||'').includes(q)
+  );
+  renderTable(filteredUsers);
+}
+
+function renderTable(users) {
+  document.getElementById('user-count').textContent = `Showing ${users.length} users`;
+  document.getElementById('users-table').innerHTML = users.length ? users.map((u, i) => `
+    <tr>
+      <td class="text-muted small">${i + 1}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--secondary));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:0.85rem;flex-shrink:0">
+            ${u.name.charAt(0).toUpperCase()}
+          </div>
+          <span class="fw-semibold">${u.name}</span>
+        </div>
+      </td>
+      <td>${u.email}</td>
+      <td>${u.phone || '—'}</td>
+      <td><span class="status-badge" style="background:${u.role==='ADMIN'?'rgba(233,69,96,0.12)':u.role==='DELIVERY_PERSON'?'rgba(40,167,69,0.12)':'rgba(13,110,253,0.12)'};color:${u.role==='ADMIN'?'var(--accent)':u.role==='DELIVERY_PERSON'?'#155724':'#0c5460'}">${u.role}</span></td>
+      <td>${formatDate(u.createdAt)}</td>
+      <td>
+        <span class="status-badge" style="background:${u.active?'#d4edda':'#f8d7da'};color:${u.active?'#155724':'#721c24'}">
+          ${u.active ? '✅ Active' : '🔴 Inactive'}
+        </span>
+      </td>
+      <td style="display:flex;gap:6px">
+        <button class="btn btn-sm btn-outline" onclick="viewUser(${u.id})">👁️</button>
+        <button class="btn btn-sm btn-light" onclick="toggleStatus(${u.id})" title="${u.active ? 'Deactivate' : 'Activate'}">
+          ${u.active ? '🔴' : '✅'}
+        </button>
+      </td>
+    </tr>`).join('') :
+    `<tr><td colspan="8" class="text-center text-muted" style="padding:32px">No users found</td></tr>`;
+}
+
+function viewUser(id) {
+  const u = allUsers.find(x => x.id === id);
+  if (!u) return;
+  document.getElementById('user-detail-body').innerHTML = `
+    <div style="text-align:center;margin-bottom:20px">
+      <div style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--secondary));display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.8rem;font-weight:700;margin:0 auto 12px">
+        ${u.name.charAt(0).toUpperCase()}
+      </div>
+      <h5 style="margin-bottom:4px">${u.name}</h5>
+      <span class="status-badge status-${u.active?'CONFIRMED':'CANCELLED'}">${u.active?'Active':'Inactive'}</span>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div><p class="text-muted small mb-1">Email</p><p class="fw-semibold small">${u.email}</p></div>
+      <div><p class="text-muted small mb-1">Phone</p><p class="fw-semibold small">${u.phone||'—'}</p></div>
+      <div><p class="text-muted small mb-1">Role</p><p class="fw-semibold small">${u.role}</p></div>
+      <div><p class="text-muted small mb-1">Joined</p><p class="fw-semibold small">${formatDate(u.createdAt)}</p></div>
+    </div>`;
+  document.getElementById('view-user-modal').classList.add('open');
+}
+
+async function toggleStatus(id) {
+  const u = allUsers.find(x => x.id === id);
+  if (!confirm(`${u.active ? 'Deactivate' : 'Activate'} user "${u.name}"?`)) return;
+  try {
+    await adminAPI.toggleUser(id);
+    showToast(`User ${u.active ? 'deactivated' : 'activated'}`);
+    await loadUsers();
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+function openAddDeliveryModal() {
+  ['dp-name','dp-email','dp-phone'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('add-delivery-modal').classList.add('open');
+}
+
+async function addDeliveryPerson() {
+  const name  = document.getElementById('dp-name').value.trim();
+  const email = document.getElementById('dp-email').value.trim();
+  const phone = document.getElementById('dp-phone').value.trim();
+  if (!name || !email) { showToast('Name and email are required', 'error'); return; }
+  const btn = document.getElementById('add-dp-btn');
+  btn.disabled = true; btn.textContent = 'Creating…';
+  try {
+    await adminAPI.createDeliveryPerson({ name, email, phone });
+    showToast('Delivery person added! Default password: Delivery@123');
+    closeModal('add-delivery-modal');
+    await loadUsers();
+    switchTab('delivery');
+  } catch(e) { showToast(e.message, 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Create Account'; }
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+init();
+</script>
+</body>
+</html>

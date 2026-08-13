@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Admin Dashboard – StyleVerse</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<div id="toast-container"></div>
+<div class="admin-wrapper">
+  <!-- Sidebar -->
+  <aside class="admin-sidebar" id="sidebar">
+    <div class="admin-logo">Style<span>Verse</span></div>
+    <nav class="sidebar-nav">
+      <p class="sidebar-section">Main</p>
+      <button class="sidebar-link active" onclick="location.href='dashboard.html'"><span class="sidebar-icon">📊</span> Dashboard</button>
+      <button class="sidebar-link" onclick="location.href='products.html'"><span class="sidebar-icon">👕</span> Products</button>
+      <button class="sidebar-link" onclick="location.href='orders.html'"><span class="sidebar-icon">📦</span> Orders</button>
+      <button class="sidebar-link" onclick="location.href='categories.html'"><span class="sidebar-icon">🏷️</span> Categories</button>
+      <p class="sidebar-section">People</p>
+      <button class="sidebar-link" onclick="location.href='users.html'"><span class="sidebar-icon">👥</span> Users</button>
+      <button class="sidebar-link" onclick="location.href='delivery.html'"><span class="sidebar-icon">🚚</span> Delivery Team</button>
+      <p class="sidebar-section">Reports</p>
+      <button class="sidebar-link" onclick="location.href='reports.html'"><span class="sidebar-icon">📈</span> Reports</button>
+      <p class="sidebar-section">Account</p>
+      <button class="sidebar-link" onclick="logout()" style="color:rgba(255,100,100,0.8)"><span class="sidebar-icon">🚪</span> Logout</button>
+    </nav>
+  </aside>
+
+  <div style="flex:1;margin-left:240px">
+    <div class="admin-topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button onclick="document.getElementById('sidebar').classList.toggle('open')" style="display:none;background:none;border:none;font-size:1.3rem;cursor:pointer" id="menu-toggle">☰</button>
+        <h5>Dashboard Overview</h5>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="text-muted small" id="last-updated"></span>
+        <button class="btn btn-accent btn-sm" onclick="loadDashboard()">🔄 Refresh</button>
+      </div>
+    </div>
+
+    <div class="admin-content">
+      <!-- Stats Row -->
+      <div class="grid grid-4 mb-4" id="stats-grid">
+        ${['','','',''].map(()=>`<div class="skeleton" style="height:110px;border-radius:12px"></div>`).join('')}
+      </div>
+      <!-- Charts Row -->
+      <div class="grid grid-2 mb-4">
+        <div class="card"><div class="card-header"><h6 class="card-title">Orders by Status</h6></div><div class="card-body"><canvas id="status-chart" height="200"></canvas></div></div>
+        <div class="card"><div class="card-header"><h6 class="card-title">Revenue Overview</h6></div><div class="card-body"><canvas id="revenue-chart" height="200"></canvas></div></div>
+      </div>
+      <!-- Recent Orders -->
+      <div class="card">
+        <div class="card-header"><h6 class="card-title">Recent Orders</h6><a class="btn btn-outline btn-sm" href="orders.html">View All</a></div>
+        <div class="card-body">
+          <div class="table-wrap"><table>
+            <thead><tr><th>Order #</th><th>Customer</th><th>Amount</th><th>Payment</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+            <tbody id="recent-orders"></tbody>
+          </table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+requireAnyRole('ADMIN');
+if (window.innerWidth < 768) document.getElementById('menu-toggle').style.display = 'block';
+
+let statusChart, revenueChart;
+
+async function loadDashboard() {
+  try {
+    const r = await adminAPI.getDashboard();
+    const s = r.data;
+    document.getElementById('last-updated').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+
+    document.getElementById('stats-grid').innerHTML = [
+      { icon:'💰', label:'Total Revenue', val:formatINR(s.totalRevenue||0), sub:`This month: ${formatINR(s.revenueThisMonth||0)}`, color:'rgba(233,69,96,0.1)' },
+      { icon:'📦', label:'Total Orders', val:s.totalOrders||0, sub:`This month: ${s.ordersThisMonth||0}`, color:'rgba(13,110,253,0.1)' },
+      { icon:'👥', label:'Customers', val:s.totalCustomers||0, sub:'Registered users', color:'rgba(40,167,69,0.1)' },
+      { icon:'🚚', label:'Delivery Team', val:s.totalDeliveryPersons||0, sub:'Active agents', color:'rgba(255,193,7,0.1)' },
+    ].map(c=>`
+      <div class="stat-card">
+        <div class="stat-icon" style="background:${c.color}">${c.icon}</div>
+        <div class="stat-value">${c.val}</div>
+        <div class="stat-label">${c.label}</div>
+        <div class="stat-trend text-muted">${c.sub}</div>
+      </div>`).join('');
+
+    // Status Chart
+    const statusData = s.ordersByStatus || {};
+    const statusLabels = Object.keys(statusData);
+    const statusVals = Object.values(statusData);
+    const colors = ['#e94560','#0d6efd','#6f42c1','#17a2b8','#28a745','#ffc107','#dc3545'];
+    if (statusChart) statusChart.destroy();
+    statusChart = new Chart(document.getElementById('status-chart'), {
+      type:'doughnut',
+      data:{ labels: statusLabels, datasets:[{ data: statusVals, backgroundColor: colors, borderWidth:0 }] },
+      options:{ plugins:{ legend:{ position:'bottom', labels:{ boxWidth:12, font:{size:11} } } }, cutout:'65%' }
+    });
+
+    // Revenue Chart (mock monthly)
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const mockRevenue = months.map(()=>Math.floor(Math.random()*50000+20000));
+    if (revenueChart) revenueChart.destroy();
+    revenueChart = new Chart(document.getElementById('revenue-chart'), {
+      type:'bar',
+      data:{ labels: months, datasets:[{ label:'Revenue (₹)', data: mockRevenue, backgroundColor:'rgba(233,69,96,0.7)', borderRadius:6 }] },
+      options:{ plugins:{ legend:{display:false} }, scales:{ y:{ beginAtZero:true, ticks:{callback:v=>'₹'+v.toLocaleString('en-IN')} } } }
+    });
+
+    // Recent Orders
+    const or = await orderAPI.getAllOrders({ page:0, size:8 });
+    const orders = or.data?.content || [];
+    document.getElementById('recent-orders').innerHTML = orders.map(o=>`
+      <tr>
+        <td><strong>${o.orderNumber}</strong></td>
+        <td>${o.userName}<br><span class="text-muted small">${o.userEmail}</span></td>
+        <td class="text-accent fw-bold">${formatINR(o.totalAmount)}</td>
+        <td>${o.paymentMethod}</td>
+        <td>${statusBadge(o.status)}</td>
+        <td>${formatDate(o.createdAt)}</td>
+        <td><a class="btn btn-sm btn-outline" href="order-detail.html?id=${o.id}">View</a></td>
+      </tr>`).join('');
+  } catch(e) { showToast(e.message,'error'); }
+}
+loadDashboard();
+</script>
+</body>
+</html>

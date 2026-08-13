@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Manage Categories – Admin</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="toast-container"></div>
+<div class="admin-wrapper">
+  <aside class="admin-sidebar">
+    <div class="admin-logo">Style<span>Verse</span></div>
+    <nav class="sidebar-nav">
+      <button class="sidebar-link" onclick="location.href='dashboard.html'">📊 Dashboard</button>
+      <button class="sidebar-link" onclick="location.href='products.html'">👕 Products</button>
+      <button class="sidebar-link" onclick="location.href='orders.html'">📦 Orders</button>
+      <button class="sidebar-link active">🏷️ Categories</button>
+      <button class="sidebar-link" onclick="location.href='users.html'">👥 Users</button>
+      <button class="sidebar-link" onclick="location.href='reports.html'">📈 Reports</button>
+      <button class="sidebar-link" onclick="logout()" style="color:rgba(255,100,100,0.8)">🚪 Logout</button>
+    </nav>
+  </aside>
+
+  <div style="flex:1;margin-left:240px">
+    <div class="admin-topbar">
+      <h5>🏷️ Categories Management</h5>
+      <button class="btn btn-accent btn-sm" onclick="openModal()">+ Add Category</button>
+    </div>
+
+    <div class="admin-content">
+      <div class="grid grid-4 mb-4" id="cat-stats"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <h6 class="card-title">All Categories</h6>
+          <span id="cat-count" class="text-muted small"></span>
+        </div>
+        <div class="card-body">
+          <div class="grid grid-3" id="categories-grid" style="gap:16px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add / Edit Category Modal -->
+<div class="modal-overlay" id="cat-modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h5 id="modal-title">Add Category</h5>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="edit-id">
+      <div class="form-group">
+        <label class="form-label">Category Name *</label>
+        <input class="form-control" id="cat-name" placeholder="e.g. T-Shirts">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-control" id="cat-desc" rows="3" placeholder="Brief description…"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Image URL</label>
+        <input class="form-control" id="cat-image" placeholder="https://… (optional)">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-light" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-accent" onclick="saveCategory()" id="save-btn">Save Category</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+requireAnyRole('ADMIN');
+let categories = [];
+const CAT_EMOJIS = ['👗','👔','👖','👟','🧣','👒','🧤','🧥','👙','🩱','🩲','🩳'];
+
+async function loadCategories() {
+  try {
+    const r = await categoryAPI.getAll();
+    categories = r.data || [];
+
+    const active   = categories.filter(c => c.active).length;
+    const inactive = categories.filter(c => !c.active).length;
+    const totalProds = categories.reduce((s,c) => s + (c.productCount||0), 0);
+
+    document.getElementById('cat-stats').innerHTML = [
+      { icon:'🏷️', label:'Total Categories', val: categories.length, color:'rgba(13,110,253,0.1)' },
+      { icon:'✅', label:'Active',            val: active,            color:'rgba(40,167,69,0.1)' },
+      { icon:'🔴', label:'Inactive',          val: inactive,          color:'rgba(233,69,96,0.1)' },
+      { icon:'👕', label:'Total Products',    val: totalProds,        color:'rgba(255,193,7,0.1)' },
+    ].map(c => `
+      <div class="stat-card">
+        <div class="stat-icon" style="background:${c.color}">${c.icon}</div>
+        <div class="stat-value">${c.val}</div>
+        <div class="stat-label">${c.label}</div>
+      </div>`).join('');
+
+    document.getElementById('cat-count').textContent = `${categories.length} categories`;
+    document.getElementById('categories-grid').innerHTML = categories.map((c, i) => `
+      <div class="card" style="transition:var(--transition);border:1px solid var(--border)" onmouseenter="this.style.boxShadow='var(--shadow-md)'" onmouseleave="this.style.boxShadow=''">
+        <div class="card-body" style="text-align:center;padding:24px">
+          <div style="font-size:2.5rem;margin-bottom:10px">${CAT_EMOJIS[i % CAT_EMOJIS.length]}</div>
+          <h5 style="margin-bottom:4px;font-size:1rem">${c.name}</h5>
+          <p class="text-muted small mb-2">${c.description || 'No description'}</p>
+          <div style="display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:14px">
+            <span class="status-badge" style="background:${c.active?'#d4edda':'#f8d7da'};color:${c.active?'#155724':'#721c24'}">${c.active?'Active':'Inactive'}</span>
+            <span class="text-muted small">${c.productCount||0} products</span>
+          </div>
+          <div style="display:flex;gap:8px;justify-content:center">
+            <button class="btn btn-sm btn-outline" onclick="editCategory(${c.id})">✏️ Edit</button>
+            <button class="btn btn-sm btn-light" onclick="deleteCategory(${c.id})" style="color:#dc3545">🗑️</button>
+            <a class="btn btn-sm btn-light" href="/pages/products.html?categoryId=${c.id}" target="_blank">👁️</a>
+          </div>
+        </div>
+      </div>`).join('') ||
+      `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🏷️</div><h4>No categories yet</h4><button class="btn btn-accent" onclick="openModal()">Add First Category</button></div>`;
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+function openModal(id) {
+  document.getElementById('edit-id').value = '';
+  document.getElementById('modal-title').textContent = 'Add Category';
+  document.getElementById('cat-name').value = '';
+  document.getElementById('cat-desc').value = '';
+  document.getElementById('cat-image').value = '';
+  document.getElementById('cat-modal').classList.add('open');
+}
+
+function editCategory(id) {
+  const c = categories.find(x => x.id === id);
+  if (!c) return;
+  document.getElementById('edit-id').value = c.id;
+  document.getElementById('modal-title').textContent = 'Edit Category';
+  document.getElementById('cat-name').value  = c.name || '';
+  document.getElementById('cat-desc').value  = c.description || '';
+  document.getElementById('cat-image').value = c.image || '';
+  document.getElementById('cat-modal').classList.add('open');
+}
+
+async function saveCategory() {
+  const name  = document.getElementById('cat-name').value.trim();
+  const desc  = document.getElementById('cat-desc').value.trim();
+  const image = document.getElementById('cat-image').value.trim();
+  const editId = document.getElementById('edit-id').value;
+  if (!name) { showToast('Category name is required', 'error'); return; }
+
+  const btn = document.getElementById('save-btn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    const payload = { name, description: desc, image, active: true };
+    if (editId) {
+      await categoryAPI.update(editId, payload);
+      showToast('Category updated!');
+    } else {
+      await categoryAPI.create(payload);
+      showToast('Category created!');
+    }
+    closeModal();
+    await loadCategories();
+  } catch(e) { showToast(e.message, 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Save Category'; }
+}
+
+async function deleteCategory(id) {
+  const c = categories.find(x => x.id === id);
+  if (!confirm(`Deactivate category "${c?.name}"? Products in this category won't be affected.`)) return;
+  try {
+    await categoryAPI.delete(id);
+    showToast('Category deactivated', 'info');
+    await loadCategories();
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+function closeModal() { document.getElementById('cat-modal').classList.remove('open'); }
+loadCategories();
+</script>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Product – StyleVerse</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .detail-layout { display:grid; grid-template-columns:1fr 1fr; gap:40px; margin-top:100px; }
+    @media(max-width:768px){ .detail-layout { grid-template-columns:1fr; margin-top:80px; } }
+    .thumb-strip { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+    .thumb { width:70px; height:70px; object-fit:cover; border-radius:8px; cursor:pointer; border:2px solid transparent; transition:var(--transition); }
+    .thumb.active,.thumb:hover { border-color:var(--accent); }
+    .main-img { width:100%; height:480px; object-fit:cover; border-radius:var(--radius-lg); }
+    .review-item { border-bottom:1px solid var(--border); padding:14px 0; }
+    .star-rating { color:var(--gold); font-size:1.1rem; }
+    .qty-input { width:70px; text-align:center; }
+  </style>
+</head>
+<body>
+<div id="navbar-root"></div>
+<div class="container pb-5">
+  <div class="detail-layout" id="product-detail">
+    <div class="skeleton" style="height:480px;border-radius:var(--radius-lg)"></div>
+    <div>
+      <div class="skeleton mb-2" style="height:20px;width:30%"></div>
+      <div class="skeleton mb-3" style="height:34px;width:80%"></div>
+      <div class="skeleton mb-3" style="height:24px;width:40%"></div>
+      <div class="skeleton" style="height:120px"></div>
+    </div>
+  </div>
+
+  <!-- Reviews -->
+  <div class="card mt-5" id="reviews-section" style="display:none">
+    <div class="card-header">
+      <h5 class="card-title">Customer Reviews</h5>
+      <button class="btn btn-outline btn-sm" id="write-review-btn" onclick="showReviewForm()">✍️ Write Review</button>
+    </div>
+    <div class="card-body">
+      <div id="review-form" style="display:none;margin-bottom:24px;padding-bottom:24px;border-bottom:1px solid var(--border)">
+        <h6 class="fw-bold mb-3">Your Review</h6>
+        <div class="form-group">
+          <label class="form-label">Rating</label>
+          <div id="star-input" style="font-size:1.8rem;cursor:pointer;letter-spacing:4px">☆☆☆☆☆</div>
+          <input type="hidden" id="review-rating" value="0">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Title</label>
+          <input class="form-control" type="text" id="review-title" placeholder="Summary of your review">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Comment</label>
+          <textarea class="form-control" id="review-comment" rows="3" placeholder="Share your experience…"></textarea>
+        </div>
+        <button class="btn btn-accent" onclick="submitReview()">Submit Review</button>
+        <button class="btn btn-light ms-2" onclick="document.getElementById('review-form').style.display='none'">Cancel</button>
+      </div>
+      <div id="reviews-list"><p class="text-muted">No reviews yet.</p></div>
+    </div>
+  </div>
+</div>
+<div id="footer-root"></div>
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+const pid = new URLSearchParams(location.search).get('id');
+let product = null, selectedSize = null, selectedRating = 0;
+
+async function init() {
+  renderNavbar(); renderFooter();
+  if (!pid) { location.href='/pages/products.html'; return; }
+  try {
+    const r = await productAPI.getById(pid);
+    product = r.data;
+    document.title = product.name + ' – StyleVerse';
+    renderProduct(product);
+    loadReviews();
+    document.getElementById('reviews-section').style.display = 'block';
+  } catch(e) { document.getElementById('product-detail').innerHTML = `<div class="empty-state"><div class="empty-icon">😕</div><h4>Product not found</h4><a class="btn btn-accent" href="/pages/products.html">Back to Shop</a></div>`; }
+}
+
+function renderProduct(p) {
+  const imgs = p.images||[];
+  const primaryImg = imgs.find(i=>i.isPrimary)?.imageUrl || imgs[0]?.imageUrl || 'https://via.placeholder.com/600x600?text=No+Image';
+  const price = p.discountPrice || p.price;
+  const inStock = (p.sizes||[]).some(s=>s.stock>0);
+
+  document.getElementById('product-detail').innerHTML = `
+    <div>
+      <img src="${primaryImg}" alt="${p.name}" class="main-img" id="main-img">
+      <div class="thumb-strip">
+        ${imgs.map((img,i)=>`<img src="${img.imageUrl}" class="thumb ${i===0?'active':''}" onclick="switchImg(this,'${img.imageUrl}')">`).join('')}
+      </div>
+    </div>
+    <div>
+      <p style="color:var(--text-muted);font-size:0.8rem;text-transform:uppercase;letter-spacing:1px">${p.brand} · ${p.gender}</p>
+      <h1 style="font-size:1.8rem;font-weight:700;margin:6px 0 10px">${p.name}</h1>
+      ${p.rating>0?`<div class="product-rating mb-2"><span class="star">★</span> ${p.rating?.toFixed(1)} (${p.reviewCount} reviews)</div>`:''}
+      <div class="product-price" style="margin-bottom:16px">
+        <span class="price-current" style="font-size:1.5rem">${formatINR(price)}</span>
+        ${p.discountPrice?`<span class="price-original" style="font-size:1rem">${formatINR(p.price)}</span>`:''}
+        ${p.discountPercentage>0?`<span class="badge-discount" style="position:static">${p.discountPercentage}% OFF</span>`:''}
+      </div>
+      <p style="color:var(--text-muted);font-size:0.9rem;line-height:1.7;margin-bottom:20px">${p.description||''}</p>
+
+      ${p.color?`<p class="small mb-2"><strong>Color:</strong> ${p.color}</p>`:''}
+      ${p.material?`<p class="small mb-3"><strong>Material:</strong> ${p.material}</p>`:''}
+
+      <div style="margin-bottom:20px">
+        <p class="fw-semibold small mb-2">Select Size</p>
+        <div class="size-chips" id="detail-sizes">
+          ${(p.sizes||[]).map(s=>`
+            <button class="size-chip ${s.stock===0?'oos':''}" onclick="${s.stock>0?`pickSize(this,'${s.size}')`:''}" title="${s.stock===0?'Out of stock':'Stock: '+s.stock}">
+              ${s.size}
+            </button>`).join('')}
+        </div>
+        <p class="small text-muted mt-1" id="stock-msg"></p>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
+        <label class="fw-semibold small">Quantity</label>
+        <div class="qty-control">
+          <button class="qty-btn" onclick="changeQty(-1)">−</button>
+          <span class="qty-val" id="qty-val">1</span>
+          <button class="qty-btn" onclick="changeQty(1)">+</button>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <button class="btn btn-accent btn-lg" onclick="addToCart()" ${!inStock?'disabled':''} style="flex:1">
+          ${inStock?'🛒 Add to Cart':'Out of Stock'}
+        </button>
+        <button class="btn btn-outline" onclick="addToWishlist()" style="min-width:50px">❤️</button>
+      </div>
+
+      <div style="margin-top:24px;padding:16px;background:var(--bg-light);border-radius:var(--radius-sm)">
+        <p class="small mb-1">🚚 Free delivery on orders above ₹499</p>
+        <p class="small mb-1">🔄 Easy 7-day returns</p>
+        <p class="small mb-0">✅ Genuine product guarantee</p>
+      </div>
+    </div>
+  `;
+}
+
+let qty = 1;
+function changeQty(d) { qty = Math.max(1, qty+d); document.getElementById('qty-val').textContent = qty; }
+function pickSize(el, size) {
+  selectedSize = size;
+  document.querySelectorAll('#detail-sizes .size-chip').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  const sz = product.sizes.find(s=>s.size===size);
+  document.getElementById('stock-msg').textContent = sz ? `${sz.stock} in stock` : '';
+}
+function switchImg(el, url) {
+  document.getElementById('main-img').src = url;
+  document.querySelectorAll('.thumb').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+async function addToCart() {
+  if (!selectedSize) { showToast('Please select a size', 'info'); return; }
+  const user = getUser();
+  const payload = { productId: parseInt(pid), size: selectedSize, quantity: qty };
+  if (!user) payload.sessionId = getSessionId();
+  try { await cartAPI.addItem(payload); showToast('Added to cart! 🛒'); updateCartCount(); }
+  catch(e) { showToast(e.message, 'error'); }
+}
+
+async function addToWishlist() {
+  if (!isLoggedIn()) { showToast('Please login first', 'info'); return; }
+  try {
+    let inWishlist = false;
+    try {
+      const r = await wishlistAPI.check(pid);
+      inWishlist = r?.data?.inWishlist === true;
+    } catch(checkErr) { inWishlist = false; }
+    if (inWishlist) {
+      await wishlistAPI.remove(pid);
+      showToast('Removed from wishlist', 'info');
+    } else {
+      await wishlistAPI.add(pid);
+      showToast('Added to wishlist! ❤️');
+    }
+  } catch(e) { showToast(e.message || 'Wishlist error', 'error'); }
+}
+
+// Reviews
+function showReviewForm() {
+  if (!isLoggedIn()) { showToast('Please login to write a review', 'info'); return; }
+  document.getElementById('review-form').style.display = 'block';
+}
+
+const stars = document.getElementById('star-input');
+if (stars) stars.addEventListener('click', function(e) {
+  const rect = this.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  selectedRating = Math.ceil(x / (rect.width / 5));
+  document.getElementById('review-rating').value = selectedRating;
+  this.innerHTML = '★'.repeat(selectedRating) + '☆'.repeat(5-selectedRating);
+  this.style.color = 'var(--gold)';
+});
+
+async function submitReview() {
+  if (selectedRating === 0) { showToast('Please select a rating', 'info'); return; }
+  try {
+    await reviewAPI.add({ productId: parseInt(pid), rating: selectedRating, title: document.getElementById('review-title').value, comment: document.getElementById('review-comment').value });
+    showToast('Review submitted! ✅');
+    document.getElementById('review-form').style.display = 'none';
+    loadReviews();
+  } catch(e) { showToast(e.message,'error'); }
+}
+
+async function loadReviews() {
+  try {
+    const r = await reviewAPI.getByProduct(pid);
+    const reviews = r.data || [];
+    document.getElementById('reviews-list').innerHTML = reviews.length ?
+      reviews.map(rv=>`
+        <div class="review-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <strong>${rv.userName}</strong>
+            <span class="text-muted small">${formatDate(rv.createdAt)}</span>
+          </div>
+          <div class="star-rating">${'★'.repeat(rv.rating)}${'☆'.repeat(5-rv.rating)}</div>
+          ${rv.title?`<p class="fw-semibold small mt-1 mb-1">${rv.title}</p>`:''}
+          <p class="text-muted small">${rv.comment||''}</p>
+        </div>`).join('') :
+      '<p class="text-muted">No reviews yet. Be the first to review!</p>';
+  } catch {}
+}
+init();
+</script>
+</body>
+</html>

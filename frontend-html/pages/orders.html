@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>My Orders – StyleVerse</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="navbar-root"></div>
+<div class="container pb-5" style="margin-top:100px">
+  <h2 style="font-weight:700;margin-bottom:24px">My Orders</h2>
+  <div id="orders-list"></div>
+  <div class="pagination" id="pagination"></div>
+</div>
+<div id="footer-root"></div>
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+requireAuth('CUSTOMER');
+let page = 0;
+async function init() {
+  renderNavbar('orders'); renderFooter();
+  loadOrders();
+}
+async function loadOrders(p = 0) {
+  page = p;
+  document.getElementById('orders-list').innerHTML = `<div class="skeleton mb-3" style="height:120px;border-radius:12px"></div>`.repeat(3);
+  try {
+    const r = await orderAPI.getMyOrders({ page: p, size: 8 });
+    const data = r.data;
+    const orders = data.content || [];
+    if (!orders.length) {
+      document.getElementById('orders-list').innerHTML = `<div class="empty-state"><div class="empty-icon">📦</div><h4>No orders yet</h4><p>Start shopping to see your orders here</p><a class="btn btn-accent" href="/pages/products.html">Shop Now</a></div>`;
+      return;
+    }
+    document.getElementById('orders-list').innerHTML = orders.map(o => `
+      <div class="card mb-3" onclick="location.href='/pages/order-detail.html?id=${o.id}'" style="cursor:pointer;transition:var(--transition)" onmouseenter="this.style.boxShadow='var(--shadow-md)'" onmouseleave="this.style.boxShadow=''">
+        <div class="card-body">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px">
+            <div>
+              <p style="font-weight:700;margin-bottom:4px">Order #${o.orderNumber}</p>
+              <p class="text-muted small mb-2">${formatDate(o.createdAt)} · ${o.items?.length||0} items · ${o.paymentMethod}</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                ${statusBadge(o.status)}
+                <span class="status-badge status-${o.paymentStatus}">${o.paymentStatus}</span>
+              </div>
+            </div>
+            <div style="text-align:right">
+              <p style="font-weight:700;font-size:1.15rem;color:var(--accent);margin-bottom:6px">${formatINR(o.totalAmount)}</p>
+              <span class="btn btn-outline btn-sm" onclick="event.stopPropagation();location.href='/pages/order-detail.html?id=${o.id}'">View Details →</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:12px;overflow-x:auto">
+            ${(o.items||[]).slice(0,4).map(i=>`<img src="${i.productImage||'https://via.placeholder.com/56'}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;flex-shrink:0">`).join('')}
+            ${o.items?.length>4?`<div style="width:56px;height:56px;background:var(--bg-light);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:0.8rem;font-weight:700;color:var(--text-muted)">+${o.items.length-4}</div>`:''}
+          </div>
+        </div>
+      </div>`).join('');
+    // Pagination
+    if (data.totalPages > 1) {
+      let html = `<button class="page-btn" ${p===0?'disabled':''} onclick="loadOrders(${p-1})">‹</button>`;
+      for (let i=0; i<data.totalPages; i++) html += `<button class="page-btn ${i===p?'active':''}" onclick="loadOrders(${i})">${i+1}</button>`;
+      html += `<button class="page-btn" ${p===data.totalPages-1?'disabled':''} onclick="loadOrders(${p+1})">›</button>`;
+      document.getElementById('pagination').innerHTML = html;
+    }
+  } catch(e) { showToast(e.message,'error'); }
+}
+init();
+</script>
+</body>
+</html>

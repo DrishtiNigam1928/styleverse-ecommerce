@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Shop – StyleVerse</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .page-layout { display:grid; grid-template-columns:240px 1fr; gap:24px; margin-top:88px; }
+    @media(max-width:768px){ .page-layout { grid-template-columns:1fr; } .filter-panel { display:none; } .filter-panel.show { display:block; } }
+  </style>
+</head>
+<body>
+<div id="navbar-root"></div>
+<div class="container pb-5">
+  <div class="page-layout">
+    <!-- Filters -->
+    <aside>
+      <div class="filter-panel" id="filter-panel">
+        <div class="filter-header">
+          <strong>Filters</strong>
+          <button class="btn btn-sm" style="color:var(--accent);padding:0" onclick="clearFilters()">Clear All</button>
+        </div>
+        <div class="filter-group">
+          <p class="filter-group-title">Category</p>
+          <div class="radio-group" id="cat-filters">Loading…</div>
+        </div>
+        <div class="filter-group">
+          <p class="filter-group-title">Gender</p>
+          <div class="radio-group">
+            <label class="form-check"><input type="radio" name="gender" value="MEN" onchange="applyFilters()"> Men</label>
+            <label class="form-check"><input type="radio" name="gender" value="WOMEN" onchange="applyFilters()"> Women</label>
+            <label class="form-check"><input type="radio" name="gender" value="KIDS" onchange="applyFilters()"> Kids</label>
+            <label class="form-check"><input type="radio" name="gender" value="UNISEX" onchange="applyFilters()"> Unisex</label>
+          </div>
+        </div>
+        <div class="filter-group">
+          <p class="filter-group-title">Price Range (₹)</p>
+          <div class="price-range">
+            <input class="form-control" type="number" id="min-price" placeholder="Min" oninput="applyFilters()">
+            <input class="form-control" type="number" id="max-price" placeholder="Max" oninput="applyFilters()">
+          </div>
+        </div>
+        <div class="filter-group">
+          <p class="filter-group-title">Brand</p>
+          <select class="form-select" id="brand-filter" onchange="applyFilters()">
+            <option value="">All Brands</option>
+          </select>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:20px">
+        <div>
+          <h4 id="page-title" style="font-weight:700;margin:0">All Products</h4>
+          <p class="text-muted small" id="result-count"></p>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <button class="btn btn-light btn-sm" id="filter-toggle" style="display:none" onclick="toggleFilters()">🔧 Filters</button>
+          <select class="form-select" id="sort-select" onchange="applyFilters()" style="width:190px">
+            <option value="createdAt,desc">Newest First</option>
+            <option value="price,asc">Price: Low → High</option>
+            <option value="price,desc">Price: High → Low</option>
+            <option value="rating,desc">Top Rated</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-3" id="products-grid"></div>
+      <div class="pagination" id="pagination"></div>
+    </main>
+  </div>
+</div>
+<div id="footer-root"></div>
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script>
+let currentPage = 0, totalPages = 0;
+const params = new URLSearchParams(location.search);
+
+async function init() {
+  renderNavbar('shop'); renderFooter();
+  if (window.innerWidth < 768) document.getElementById('filter-toggle').style.display = 'flex';
+
+  // Set initial filter values from URL
+  if (params.get('gender')) { const r = document.querySelector(`input[value="${params.get('gender')}"]`); if (r) r.checked = true; }
+  if (params.get('search')) document.getElementById('page-title').textContent = `Results for "${params.get('search')}"`;
+
+  // Load categories
+  try {
+    const r = await categoryAPI.getAll();
+    document.getElementById('cat-filters').innerHTML = (r.data||[]).map(c =>
+      `<label class="form-check"><input type="radio" name="category" value="${c.id}" ${params.get('categoryId')==c.id?'checked':''} onchange="applyFilters()"> ${c.name} (${c.productCount||0})</label>`
+    ).join('');
+  } catch {}
+
+  // Load brands
+  try {
+    const r = await productAPI.getBrands();
+    document.getElementById('brand-filter').innerHTML = '<option value="">All Brands</option>' +
+      (r.data||[]).map(b=>`<option value="${b}">${b}</option>`).join('');
+  } catch {}
+
+  loadProducts();
+}
+
+function toggleFilters() { document.getElementById('filter-panel').classList.toggle('show'); }
+function clearFilters() {
+  document.querySelectorAll('input[name="category"],input[name="gender"]').forEach(r=>r.checked=false);
+  document.getElementById('min-price').value = '';
+  document.getElementById('max-price').value = '';
+  document.getElementById('brand-filter').value = '';
+  currentPage = 0; loadProducts();
+}
+
+function applyFilters() { currentPage = 0; loadProducts(); }
+
+async function loadProducts(page = currentPage) {
+  const grid = document.getElementById('products-grid');
+  grid.innerHTML = skeletonCards(9);
+
+  const catEl  = document.querySelector('input[name="category"]:checked');
+  const genEl  = document.querySelector('input[name="gender"]:checked');
+  const [sortBy,sortDir] = document.getElementById('sort-select').value.split(',');
+  const search = params.get('search');
+
+  const filterParams = {
+    categoryId: catEl?.value || params.get('categoryId') || undefined,
+    gender:     genEl?.value || params.get('gender') || undefined,
+    brand:      document.getElementById('brand-filter').value || undefined,
+    minPrice:   document.getElementById('min-price').value || undefined,
+    maxPrice:   document.getElementById('max-price').value || undefined,
+    page, size: 9, sortBy, sortDir
+  };
+
+  try {
+    let res;
+    if (search) {
+      res = await productAPI.search(search, { page, size:9, sortBy, sortDir });
+      document.getElementById('page-title').textContent = `Results for "${search}"`;
+    } else {
+      res = await productAPI.filter(filterParams);
+    }
+    const data = res.data;
+    const items = data.content || [];
+    totalPages  = data.totalPages || 0;
+    document.getElementById('result-count').textContent = `${data.totalElements || 0} products found`;
+    grid.innerHTML = items.length ? items.map(buildProductCard).join('') :
+      `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🔍</div><h4>No products found</h4><p>Try adjusting your filters</p><button class="btn btn-accent" onclick="clearFilters()">Clear Filters</button></div>`;
+    renderPagination(data.number, totalPages);
+  } catch(e) { grid.innerHTML = `<p class="text-muted">${e.message}</p>`; }
+}
+
+function renderPagination(page, total) {
+  if (total <= 1) { document.getElementById('pagination').innerHTML = ''; return; }
+  let html = `<button class="page-btn" ${page===0?'disabled':''} onclick="goPage(${page-1})">‹</button>`;
+  for (let i=0; i<Math.min(total,7); i++)
+    html += `<button class="page-btn ${i===page?'active':''}" onclick="goPage(${i})">${i+1}</button>`;
+  html += `<button class="page-btn" ${page===total-1?'disabled':''} onclick="goPage(${page+1})">›</button>`;
+  document.getElementById('pagination').innerHTML = html;
+}
+function goPage(p) { currentPage = p; loadProducts(p); window.scrollTo(0,0); }
+init();
+</script>
+</body>
+</html>
