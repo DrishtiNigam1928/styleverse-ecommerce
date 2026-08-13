@@ -64,7 +64,6 @@ styleverse-ecommerce/
 | Security  | Spring Security + JWT                |
 | Payment   | Razorpay                             |
 | Maps      | Google Maps JavaScript API           |
-| Email     | Gmail SMTP (Spring Mail)             |
 | Reports   | Apache POI (Excel .xlsx)             |
 | Frontend  | HTML5 + CSS3 + Vanilla JavaScript    |
 | Charts    | Chart.js (CDN)                       |
@@ -176,7 +175,6 @@ Create ADMIN/DELIVERY accounts directly in DB or via Admin panel.
 - ✅ Order tracking with timeline
 - ✅ Google Maps delivery tracking
 - ✅ Excel inventory + sales reports (Apache POI)
-- ✅ Email notifications (order confirm, status update, delivery assignment)
 - ✅ Admin dashboard with charts (Chart.js)
 - ✅ JWT authentication
 - ✅ Role-based access (Admin / Customer / Delivery)
