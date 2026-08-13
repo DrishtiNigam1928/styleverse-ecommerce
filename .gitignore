@@ -1,0 +1,14 @@
+# Maven build folder
+backend/target/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+
+# Uploads folder
+backend/uploads/
+
+# OS files
+.DS_Store
+Thumbs.db
